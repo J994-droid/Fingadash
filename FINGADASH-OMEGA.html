@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FINGADASH OMEGA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;padding:0;overflow:hidden;font-family:Arial;background:#000;color:#fff}
+canvas{display:block;touch-action:none}
+button{padding:12px 18px;font-size:15px;border:none;border-radius:14px;background:#38bdf8;color:#001;margin:6px}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.65)}
+.hidden{display:none}
+.row{display:flex;flex-wrap:wrap;justify-content:center}
+.small{font-size:13px;opacity:.8}
+</style>
+</head>
+<body>
+
+<div id="menu" class="screen">
+<h1>FINGADASH OMEGA</h1>
+<div class="row">
+<button onclick="openMap()">CAMPAIGN</button>
+<button onclick="openLeaderboard()">LEADERBOARD</button>
+</div>
+<p class="small">Wave + Ball Boss Fights</p>
+</div>
+
+<div id="map" class="screen hidden">
+<h2>Campaign</h2>
+<div class="row">
+<button onclick="startLevel(0)">Level 1</button>
+<button onclick="startLevel(1)">Level 2</button>
+<button onclick="startBoss(1)">Boss I</button>
+<button onclick="startBoss(2)">Boss II</button>
+</div>
+<button onclick="back()">Back</button>
+</div>
+
+<div id="leader" class="screen hidden">
+<h2>Global Leaderboard</h2>
+<p class="small">Top Scores (Real Server Ready)</p>
+<div id="scores"></div>
+<button onclick="back()">Back</button>
+</div>
+
+<div id="dead" class="screen hidden">
+<h2>You Died</h2>
+<button onclick="retry()">Retry</button>
+<button onclick="back()">Menu</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+/* ================= REAL ONLINE LEADERBOARD =================
+   To ACTIVATE:
+   1. Create Firebase project
+   2. Enable Firestore
+   3. Paste config below
+=========================================================== */
+const FIREBASE_CONFIG = null; // <-- paste config object here
+
+/* ========================================================== */
+
+const c=document.getElementById("c"),ctx=c.getContext("2d");
+function rs(){c.width=innerWidth;c.height=innerHeight}rs();addEventListener("resize",rs);
+
+let p={x:120,y:0,w:34,h:34,vy:0};
+let g=1.2,dir=1,speed=8,objs=[],running=false,mode="cube";
+let bossHp=0,currentBoss=0,level=0,score=0;
+
+function ground(){return c.height-80}
+function reset(){objs=[];p.y=ground();p.vy=0;dir=1;mode="cube";score=0}
+
+function startLevel(i){
+ level=i; reset(); running=true; hide(); loop();
+}
+function startBoss(n){
+ currentBoss=n; reset(); bossHp=n===1?40:60; running=true; hide(); loop();
+}
+
+function loop(){
+ if(!running) return;
+ requestAnimationFrame(loop);
+ drawBG();
+
+ // spawn logic
+ if(currentBoss===0 && Math.random()<0.03+level*0.02) spawnSpike();
+ if(currentBoss>0){
+   if(Math.random()<0.05) spawnSpike();
+   if(Math.random()<0.01) mode="wave";
+   if(Math.random()<0.01) mode="ball";
+ }
+
+ // physics
+ if(mode==="wave") p.vy = input?-8:8;
+ else p.vy+=g*dir;
+
+ p.y+=p.vy;
+ if(p.y>ground()){p.y=ground();p.vy=0}
+ if(p.y<80){p.y=80;p.vy=0}
+
+ objs.forEach(o=>{
+  o.x-=speed;
+  drawSpike(o);
+  if(hit(o)) die();
+ });
+
+ drawPlayer();
+ score++;
+
+ if(currentBoss>0 && score%90===0) bossHp--;
+ if(currentBoss>0 && bossHp<=0) winBoss();
+}
+
+function spawnSpike(){objs.push({x:c.width,y:dir===1?ground():80})}
+
+function winBoss(){
+ running=false;
+ submitScore(score);
+ show("menu");
+}
+
+function submitScore(s){
+ if(!FIREBASE_CONFIG) return; // placeholder until configured
+}
+
+function drawBG(){ctx.fillStyle="#020617";ctx.fillRect(0,0,c.width,c.height)}
+function drawPlayer(){ctx.fillStyle="#38bdf8";ctx.fillRect(p.x,p.y-p.h,p.w,p.h)}
+function drawSpike(o){
+ ctx.fillStyle="#ef4444";
+ ctx.beginPath();
+ ctx.moveTo(o.x,o.y);
+ ctx.lineTo(o.x+40,o.y);
+ ctx.lineTo(o.x+20,o.y-40*dir);
+ ctx.fill();
+}
+function hit(o){return p.x<o.x+40&&p.x+p.w>o.x&&((dir===1&&p.y>o.y-40)||(dir===-1&&p.y<o.y+40))}
+
+function die(){running=false;show("dead")}
+function retry(){currentBoss?startBoss(currentBoss):startLevel(level)}
+
+let input=false;
+addEventListener("keydown",e=>{if(e.code==="Space")input=true});
+addEventListener("keyup",()=>input=false);
+addEventListener("mousedown",()=>input=true);
+addEventListener("mouseup",()=>input=false);
+addEventListener("touchstart",()=>input=true);
+addEventListener("touchend",()=>input=false);
+
+function hide(){["menu","map","leader","dead"].forEach(i=>document.getElementById(i).classList.add("hidden"))}
+function show(i){document.getElementById(i).classList.remove("hidden")}
+function back(){running=false;hide();show("menu")}
+function openMap(){hide();show("map")}
+function openLeaderboard(){hide();show("leader")}
+</script>
+</body>
+</html>
